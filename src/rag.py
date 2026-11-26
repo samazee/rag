@@ -8,13 +8,6 @@ from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from .models import MinimalSource, Index
 
-def clean_tokenize(text: str) -> list[str]:
-    stop_words = []
-    with open("src/stop_words.txt", "r") as f:
-        stop_words = f.readlines()
-    words = [w for w in text.split() if w not in stop_words]
-    return words
-
 
 class RAG:
     def __init__(self, model_name: str = "Qwen/Qwen3-0.6B"):
@@ -31,11 +24,8 @@ class RAG:
             documents = self._index.get_documents()
             self.retriever = BM25Retriever.from_documents(
                 documents=documents,
-                preprocess_func=clean_tokenize,
                 bm25_params = {
-                    "k1": 1.1,
-                    "b": 0.4,
-                    "epsilon": 0.25
+                    "k1": 0.9,
                 },
             )
 
