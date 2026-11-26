@@ -1,0 +1,13 @@
+Student data is valid: True
+Total number of questions: 99
+Total number of questions with sources: 99
+Total number of questions with student sources: 99
+
+🎯 Evaluation Results
+========================================
+📊 Questions evaluated: 99
+📈 Recall@1: 0.071 (7.1%)
+📈 Recall@3: 0.111 (11.1%)
+📈 Recall@5: 0.162 (16.2%)
+📈 Recall@10: 0.162 (16.2%)
+{'recall@1': 0.0707070707070707, 'recall@3': 0.1111111111111111, 'recall@5': 0.16161616161616163, 'recall@10': 0.16161616161616163}

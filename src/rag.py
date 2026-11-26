@@ -25,7 +25,7 @@ class RAG:
             self.retriever = BM25Retriever.from_documents(
                 documents=documents,
                 bm25_params = {
-                    "k1": 0.9,
+                    "k1": 0.3,
                 },
             )
 
