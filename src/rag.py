@@ -12,7 +12,7 @@ from .models import MinimalSource, Index
 class RAG:
     def __init__(self, model_name: str = "Qwen/Qwen3-0.6B"):
         self._index: Index | None = None
-        self.retriever: BM25Retriever | None = None
+        self.retriever: BM25 | None = None
         self.tokenizer = None
         self.model_name = model_name
         self.model = None
