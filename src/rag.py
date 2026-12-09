@@ -4,6 +4,7 @@ from pathlib import Path
 from langchain_core.documents import Document
 from langchain_community.document_loaders import TextLoader
 from langchain_community.retrievers import BM25Retriever
+from bm25s import BM25, tokenize
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from .models import MinimalSource, Index
@@ -11,23 +12,23 @@ from .models import MinimalSource, Index
 
 class RAG:
     def __init__(self, model_name: str = "Qwen/Qwen3-0.6B"):
-        self._index: Index | None = None
         self.retriever: BM25 | None = None
+        self._index: Index | None = None
         self.tokenizer = None
         self.model_name = model_name
         self.model = None
-        index_file = Path("data/processed/index.json")
-        if index_file.is_file():
-            with open("data/processed/index.json", "r", encoding="utf-8") as f:
+        index_dir = Path("data/processed")
+        if index_dir.is_dir():
+            index_path = index_dir / "index.json"
+            with index_path.open("r") as f:
                 contents = f.read()
             self._index = Index.from_dict(json.loads(contents))
-            documents = self._index.get_documents()
-            self.retriever = BM25Retriever.from_documents(
-                documents=documents,
-                bm25_params = {
-                    "k1": 0.3,
-                },
+            self.retriever = BM25.load(
+                save_dir = str(index_dir),
+                k1 = 2.0,
+                b = 0.75,
             )
+            self.retriever.corpus = self._index.chunks
 
     def init_model(self) -> None:
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
@@ -36,11 +37,10 @@ class RAG:
             device_map="auto",
         )
 
-
     def index(self, max_chunk_size: int) -> Index:
-        index_file = Path("data/processed/index.json")
+        index_dir = Path("data/processed")
         paths = RAG.flatten_dir("data/raw")
-        if not self._index or self._index.max_chunk_size != max_chunk_size:
+        if not self.retriever or not self._index or self._index.max_chunk_size != max_chunk_size:
             _index = []
             for file in paths:
                 docs = TextLoader(file, encoding="utf-8").load()
@@ -50,22 +50,22 @@ class RAG:
                         source = MinimalSource.from_document(doc)
                         if source:
                             _index.append(source)
+            corpus = [source.chunk for source in _index]
+            corpus_tokens = tokenize(corpus)
+            self.retriever = BM25(corpus=_index, k1 = 2.0, b = 0.75)
+            self.retriever.index(corpus_tokens)
+            self.retriever.save(save_dir=str(index_dir), corpus=corpus)
             self._index = Index.from_dict({
                 "max_chunk_size": max_chunk_size,
                 "chunks": _index,
             })
-            print(_index[0])
-            with open("data/processed/index.json", "w") as handle:
+            with open("data/processed/index.json", "x") as handle:
                 json.dump(self._index.to_dict(), handle, indent=4)
-            documents = self._index.get_documents()
 
-        return self._index
-
-    def topk_retriever(self, k: int) -> BM25Retriever:
-        if self.retriever is None:
-            raise RuntimeError("retriever is not initialized")
-        self.retriever.k = k
-        return self.retriever
+    def retrieve(self, query: str, k: int) -> tuple[list[list[MinimalSource]], list[list[float]]]:
+        query_tokens = tokenize(query)
+        docs, scores = self.retriever.retrieve(query_tokens, k=k)
+        return (docs, scores)
 
     def answer(
             self,
@@ -75,13 +75,13 @@ class RAG:
         if not self.model or not self.tokenizer:
             self.init_model()
         if not sources:
-            sources = self.topk_retriever(k).invoke(query)
+            sources, _ = self.retrieve(query, k)
         context = "\n\n".join(
-            f"{doc.metadata['source']}:"
-            f"{doc.metadata['start_index']}-"
-            f"{doc.metadata['start_index'] + len(doc.page_content)}"
-            f"{doc.page_content}"
-            for doc in sources
+            f"{doc.file_path}:"
+            f"{doc.first_character_index}-"
+            f"{doc.last_character_index}"
+            f"{doc.chunk}"
+            for doc in sources[0]
         )
         prompt = (
             "Answer the question using only the context below.\n"

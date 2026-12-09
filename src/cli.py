@@ -13,21 +13,19 @@ class CLI:
     def index(self, max_chunk_size: int = 2000) -> None:
         if max_chunk_size > 2000 or max_chunk_size < 100:
             raise Exception("max_chunk_size must be a positive integer between 100 and 2000.")
-        _index = self.rag.index(max_chunk_size)
-        for _ in tqdm(_index.chunks):
-            pass
+        self.rag.index(max_chunk_size)
 
     def search(self, query: str, k: int = 5) -> None:
         if k <= 0:
             raise Exception("k must be a non zero positive integer.")
         if query == "":
             raise Exception("query must be a non empty string.")
-        if not self.rag._index or not self.rag.retriever:
+        if not self.rag.retriever:
             self.index()
-        for doc in self.rag.topk_retriever(k).invoke(query):
-            meta = doc.metadata
-            print(f"{meta['source']}:{meta['start_index']}"
-                  f"-{meta['start_index'] + len(doc.page_content)}")
+        docs, _= self.rag.retrieve(query, k)
+        for doc in docs[0]:
+            print(f"{doc.file_path}:{doc.first_character_index}"
+                  f"-{doc.last_character_index}")
 
     def search_dataset(
             self,
@@ -44,19 +42,14 @@ class CLI:
             results = []
             assert dataset is not None, "failed to load dataset"
             for question in dataset.rag_questions:
-                docs = (
+                docs, _ = (
                     self.
                     rag.
-                    topk_retriever(k).
-                    invoke(question.question))
-                sources = [
-                    mods.MinimalSource.from_document(doc)
-                    for doc in docs
-                ]
+                    retrieve(question.question, k))
                 results_dict = {
                     "question_id": question.question_id,
                     "question": question.question,
-                    "retrieved_sources": sources
+                    "retrieved_sources": docs[0]
                 }
                 results.append(
                     mods.MinimalSearchResults.from_dict(results_dict))
@@ -79,7 +72,7 @@ class CLI:
             sys.exit(1)
 
     def answer(self, query: str, k: int = 5) -> None:
-        if not self.rag._index or not self.rag.retriever:
+        if not self.rag.retriever:
             self.index()
         result = self.rag.answer(query, k)
         print(result)
@@ -98,18 +91,16 @@ class CLI:
             assert dataset is not None, "failed to load search results"
             results = []
             for question in dataset.search_results:
-                sources = self.rag.topk_retriever(k).invoke(question.question)
-                sources_mod = [
-                    mods.MinimalSource.from_document(doc)
-                    for doc in sources]
+                sources = self.rag.retrieve(question.question, k)
                 answer = self.rag.answer(question.question, k, sources)
                 results_dict = {
                     "question_id": question.question_id,
                     "question": question.question,
-                    "retrieved_sources": sources_mod,
+                    "retrieved_sources": sources,
                     "answer": answer,
                 }
                 results.append(mods.MinimalAnswer.from_dict(results_dict))
+
             search_results = mods.StudentSearchResultsAndAnswer.from_dict({
                 "search_results": results,
                 "k": k,
@@ -137,7 +128,7 @@ class CLI:
             with results_file.open("r", encoding="utf-8") as f:
                 contents = f.read()
             search_results = (
-                    mods.StudentSearchResultsAndAnswer.
+                    mods.StudentSearchResults.
                     from_dict(json.loads(contents)))
             with dataset_file.open("r", encoding="utf-8") as f:
                 contents = f.read()
