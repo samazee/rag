@@ -1085,15 +1085,15 @@
             "question": "What are the default percentiles calculated for ITL and E2EL metrics in vLLM's serve benchmark?",
             "retrieved_sources": [
                 {
-                    "file_path": "data/raw/vllm-0.10.1/benchmarks/benchmark_serving_structured_output.py",
-                    "first_character_index": 34912,
-                    "last_character_index": 35835,
-                    "chunk": "\"If not specified, results will be saved in \"\n        \"{backend}-{args.request_rate}qps-{base_model_id}-{current_dt}.json\"\n        \" format.\",\n    )\n    parser.add_argument(\n        \"--ignore-eos\",\n        action=\"store_true\",\n        help=\"Set ignore_eos flag when sending the benchmark request.\"\n        \"Warning: ignore_eos is not supported in deepspeed_mii and tgi.\",\n    )\n    parser.add_argument(\n        \"--percentile-metrics\",\n        type=str,\n        default=\"ttft,tpot,itl\",\n        help=\"Comma-separated list of selected metrics to report percentils. \"\n        \"This argument specifies the metrics to report percentiles. \"\n        'Allowed metric names are \"ttft\", \"tpot\", \"itl\", \"e2el\". '\n        'Default value is \"ttft,tpot,itl\".',\n    )\n    parser.add_argument(\n        \"--metric-percentiles\",\n        type=str,\n        default=\"99\",\n        help=\"Comma-separated list of percentiles for selected metrics. \""
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/benchmarks/benchmark_serving.py",
                     "first_character_index": 39499,
                     "last_character_index": 40422,
+                    "chunk": "\"If not specified, results will be saved in \"\n        \"{backend}-{args.request_rate}qps-{base_model_id}-{current_dt}.json\"\n        \" format.\",\n    )\n    parser.add_argument(\n        \"--ignore-eos\",\n        action=\"store_true\",\n        help=\"Set ignore_eos flag when sending the benchmark request.\"\n        \"Warning: ignore_eos is not supported in deepspeed_mii and tgi.\",\n    )\n    parser.add_argument(\n        \"--percentile-metrics\",\n        type=str,\n        default=\"ttft,tpot,itl\",\n        help=\"Comma-separated list of selected metrics to report percentils. \"\n        \"This argument specifies the metrics to report percentiles. \"\n        'Allowed metric names are \"ttft\", \"tpot\", \"itl\", \"e2el\". '\n        'Default value is \"ttft,tpot,itl\".',\n    )\n    parser.add_argument(\n        \"--metric-percentiles\",\n        type=str,\n        default=\"99\",\n        help=\"Comma-separated list of percentiles for selected metrics. \""
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/benchmarks/benchmark_serving_structured_output.py",
+                    "first_character_index": 34912,
+                    "last_character_index": 35835,
                     "chunk": "\"If not specified, results will be saved in \"\n        \"{backend}-{args.request_rate}qps-{base_model_id}-{current_dt}.json\"\n        \" format.\",\n    )\n    parser.add_argument(\n        \"--ignore-eos\",\n        action=\"store_true\",\n        help=\"Set ignore_eos flag when sending the benchmark request.\"\n        \"Warning: ignore_eos is not supported in deepspeed_mii and tgi.\",\n    )\n    parser.add_argument(\n        \"--percentile-metrics\",\n        type=str,\n        default=\"ttft,tpot,itl\",\n        help=\"Comma-separated list of selected metrics to report percentils. \"\n        \"This argument specifies the metrics to report percentiles. \"\n        'Allowed metric names are \"ttft\", \"tpot\", \"itl\", \"e2el\". '\n        'Default value is \"ttft,tpot,itl\".',\n    )\n    parser.add_argument(\n        \"--metric-percentiles\",\n        type=str,\n        default=\"99\",\n        help=\"Comma-separated list of percentiles for selected metrics. \""
                 },
                 {
@@ -1109,9 +1109,9 @@
                     "chunk": "## Single request\n\n```shell\ncurl -X POST -s http://10.0.1.1:10001/v1/completions \\\n-H \"Content-Type: application/json\" \\\n-d '{\n    \"model\": \"base_model\",\n    \"prompt\": \"San Francisco is a\",\n    \"max_tokens\": 10,\n    \"temperature\": 0\n}'\n```\n\n## Benchmark\n\n??? console \"Command\"\n\n    ```shell\n    vllm bench serve \\\n        --backend vllm \\\n        --model base_model \\\n        --tokenizer meta-llama/Llama-3.1-8B-Instruct \\\n        --dataset-name \"random\" \\\n        --host 10.0.1.1 \\\n        --port 10001 \\\n        --random-input-len 1024 \\\n        --random-output-len 1024 \\\n        --ignore-eos \\\n        --burstiness 100 \\\n        --percentile-metrics \"ttft,tpot,itl,e2el\" \\\n        --metric-percentiles \"90,95,99\" \\\n        --seed $(date +%s) \\\n        --trust-remote-code \\\n        --request-rate 3 \\\n        --num-prompts 1000\n    ```\n\n## Shut down\n\n```shell\npgrep python | xargs kill -9 && pkill -f python\n```\n\n## Test data"
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/benchmarks/benchmark_serving_structured_output.py",
-                    "first_character_index": 35748,
-                    "last_character_index": 36609,
+                    "file_path": "data/raw/vllm-0.10.1/benchmarks/benchmark_serving.py",
+                    "first_character_index": 40335,
+                    "last_character_index": 41196,
                     "chunk": "default=\"99\",\n        help=\"Comma-separated list of percentiles for selected metrics. \"\n        'To report 25-th, 50-th, and 75-th percentiles, use \"25,50,75\". '\n        'Default value is \"99\". '\n        'Use \"--percentile-metrics\" to select metrics.',\n    )\n    parser.add_argument(\n        \"--goodput\",\n        nargs=\"+\",\n        required=False,\n        help='Specify service level objectives for goodput as \"KEY:VALUE\" '\n        \"pairs, where the key is a metric name, and the value is in \"\n        'milliseconds. Multiple \"KEY:VALUE\" pairs can be provided, '\n        \"separated by spaces. Allowed request level metric names are \"\n        '\"ttft\", \"tpot\", \"e2el\". For more context on the definition of '\n        \"goodput, refer to DistServe paper: https://arxiv.org/pdf/2401.09670 \"\n        \"and the blog: https://hao-ai-lab.github.io/blogs/distserve\",\n    )"
                 }
             ]
@@ -1139,15 +1139,15 @@
                     "chunk": "def resolve_min_max_num(\n        self,\n        *,\n        min_dynamic_patch: Optional[int] = None,\n        max_dynamic_patch: Optional[int] = None,\n        dynamic_image_size: Optional[bool] = None,\n        use_thumbnail: Optional[bool] = None,\n    ) -> tuple[int, int]:\n        min_dynamic_patch = (self.min_dynamic_patch if min_dynamic_patch\n                             is None else min_dynamic_patch)\n        max_dynamic_patch = (self.max_dynamic_patch if max_dynamic_patch\n                             is None else max_dynamic_patch)\n        dynamic_image_size = (self.dynamic_image_size if dynamic_image_size\n                              is None else dynamic_image_size)\n        use_thumbnail = (self.use_thumbnail\n                         if use_thumbnail is None else use_thumbnail)"
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/skyworkr1v.py",
-                    "first_character_index": 9751,
-                    "last_character_index": 10610,
-                    "chunk": "return PromptUpdateDetails.select_text(repl_full, IMG_CONTEXT)\n\n    def resolve_min_max_num(\n        self,\n        *,\n        min_dynamic_patch: Optional[int] = None,\n        max_dynamic_patch: Optional[int] = None,\n        dynamic_image_size: Optional[bool] = None,\n        use_thumbnail: Optional[bool] = None,\n    ) -> tuple[int, int]:\n        min_dynamic_patch = (self.min_dynamic_patch if min_dynamic_patch\n                             is None else min_dynamic_patch)\n        max_dynamic_patch = (self.max_dynamic_patch if max_dynamic_patch\n                             is None else max_dynamic_patch)\n        dynamic_image_size = (self.dynamic_image_size if dynamic_image_size\n                              is None else dynamic_image_size)\n        use_thumbnail = (self.use_thumbnail\n                         if use_thumbnail is None else use_thumbnail)"
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/h2ovl.py",
                     "first_character_index": 8097,
                     "last_character_index": 8956,
+                    "chunk": "return PromptUpdateDetails.select_text(repl_full, IMG_CONTEXT)\n\n    def resolve_min_max_num(\n        self,\n        *,\n        min_dynamic_patch: Optional[int] = None,\n        max_dynamic_patch: Optional[int] = None,\n        dynamic_image_size: Optional[bool] = None,\n        use_thumbnail: Optional[bool] = None,\n    ) -> tuple[int, int]:\n        min_dynamic_patch = (self.min_dynamic_patch if min_dynamic_patch\n                             is None else min_dynamic_patch)\n        max_dynamic_patch = (self.max_dynamic_patch if max_dynamic_patch\n                             is None else max_dynamic_patch)\n        dynamic_image_size = (self.dynamic_image_size if dynamic_image_size\n                              is None else dynamic_image_size)\n        use_thumbnail = (self.use_thumbnail\n                         if use_thumbnail is None else use_thumbnail)"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/skyworkr1v.py",
+                    "first_character_index": 9751,
+                    "last_character_index": 10610,
                     "chunk": "return PromptUpdateDetails.select_text(repl_full, IMG_CONTEXT)\n\n    def resolve_min_max_num(\n        self,\n        *,\n        min_dynamic_patch: Optional[int] = None,\n        max_dynamic_patch: Optional[int] = None,\n        dynamic_image_size: Optional[bool] = None,\n        use_thumbnail: Optional[bool] = None,\n    ) -> tuple[int, int]:\n        min_dynamic_patch = (self.min_dynamic_patch if min_dynamic_patch\n                             is None else min_dynamic_patch)\n        max_dynamic_patch = (self.max_dynamic_patch if max_dynamic_patch\n                             is None else max_dynamic_patch)\n        dynamic_image_size = (self.dynamic_image_size if dynamic_image_size\n                              is None else dynamic_image_size)\n        use_thumbnail = (self.use_thumbnail\n                         if use_thumbnail is None else use_thumbnail)"
                 }
             ]
@@ -1823,15 +1823,15 @@
                     "chunk": "class Granite20bFCToolParser(ToolParser):\n    \"\"\"\n    Tool call parser for the granite-20b-functioncalling model intended\n    for use with the examples/tool_chat_template_granite20b_fc.jinja\n    template.\n\n    Used when --enable-auto-tool-choice --tool-call-parser granite-20-fc\n    are all set\n    \"\"\"\n\n    def __init__(self, tokenizer: AnyTokenizer):\n        super().__init__(tokenizer)\n\n        self.bot_token = \"<function_call>\"\n        self.tool_start_token = self.bot_token\n        self.tool_call_regex = re.compile(r\"<function_call>\\s*\")\n\n    def extract_tool_calls(\n            self, model_output: str,\n            request: ChatCompletionRequest) -> ExtractedToolCallInformation:\n        if self.tool_start_token not in model_output:\n            return ExtractedToolCallInformation(tools_called=False,\n                                                tool_calls=[],\n                                                content=model_output)"
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/vllm/reasoning/qwen3_reasoning_parser.py",
-                    "first_character_index": 5508,
-                    "last_character_index": 6495,
-                    "chunk": "# Check if the model output contains the <think> and </think> tokens.\n        if (self.think_start_token not in model_output\n                or self.think_end_token not in model_output):\n            return None, model_output\n        # Check if the <think> is present in the model output, remove it\n        # if it is present.\n        model_output_parts = model_output.partition(self.think_start_token)\n        model_output = model_output_parts[2] if model_output_parts[\n            1] else model_output_parts[0]\n        # Check if the model output contains the </think> tokens.\n        # If the end token is not found, return the model output as is.\n        if self.think_end_token not in model_output:\n            return None, model_output\n\n        # Extract reasoning content from the model output.\n        reasoning_content, _, content = model_output.partition(\n            self.think_end_token)\n\n        final_content = content or None\n        return reasoning_content, final_content"
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/vllm/reasoning/glm4_moe_reasoning_parser.py",
                     "first_character_index": 5536,
                     "last_character_index": 6523,
+                    "chunk": "# Check if the model output contains the <think> and </think> tokens.\n        if (self.think_start_token not in model_output\n                or self.think_end_token not in model_output):\n            return None, model_output\n        # Check if the <think> is present in the model output, remove it\n        # if it is present.\n        model_output_parts = model_output.partition(self.think_start_token)\n        model_output = model_output_parts[2] if model_output_parts[\n            1] else model_output_parts[0]\n        # Check if the model output contains the </think> tokens.\n        # If the end token is not found, return the model output as is.\n        if self.think_end_token not in model_output:\n            return None, model_output\n\n        # Extract reasoning content from the model output.\n        reasoning_content, _, content = model_output.partition(\n            self.think_end_token)\n\n        final_content = content or None\n        return reasoning_content, final_content"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/vllm/reasoning/qwen3_reasoning_parser.py",
+                    "first_character_index": 5508,
+                    "last_character_index": 6495,
                     "chunk": "# Check if the model output contains the <think> and </think> tokens.\n        if (self.think_start_token not in model_output\n                or self.think_end_token not in model_output):\n            return None, model_output\n        # Check if the <think> is present in the model output, remove it\n        # if it is present.\n        model_output_parts = model_output.partition(self.think_start_token)\n        model_output = model_output_parts[2] if model_output_parts[\n            1] else model_output_parts[0]\n        # Check if the model output contains the </think> tokens.\n        # If the end token is not found, return the model output as is.\n        if self.think_end_token not in model_output:\n            return None, model_output\n\n        # Extract reasoning content from the model output.\n        reasoning_content, _, content = model_output.partition(\n            self.think_end_token)\n\n        final_content = content or None\n        return reasoning_content, final_content"
                 }
             ]
@@ -2178,15 +2178,15 @@
                 },
                 {
                     "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/linear.py",
-                    "first_character_index": 55657,
-                    "last_character_index": 56419,
-                    "chunk": "if bias:\n            self.bias = Parameter(\n                torch.empty(self.output_size, dtype=params_dtype))\n            set_weight_attrs(self.bias, {\n                \"output_dim\": 0,\n                \"weight_loader\": self.weight_loader,\n            })\n        else:\n            self.register_parameter(\"bias\", None)\n\n    def weight_loader(self, param: Parameter, loaded_weight: torch.Tensor):\n        input_dim = getattr(param, \"input_dim\", None)\n        use_bitsandbytes_4bit = getattr(param, \"use_bitsandbytes_4bit\", False)\n        is_sharded_weight = getattr(param, \"is_sharded_weight\", False)\n        # bitsandbytes loads the weights of the specific portion\n        # no need to narrow\n        is_sharded_weight = is_sharded_weight or use_bitsandbytes_4bit"
-                },
-                {
-                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/linear.py",
                     "first_character_index": 64664,
                     "last_character_index": 65637,
                     "chunk": "def sync_weight_attrs(\n        self,\n        src_param: nn.Parameter,\n        tgt_param: nn.Parameter,\n        mode: Literal[\"q_proj_decoder\", \"kv_proj_encoder\"],\n    ):\n        missing_attrs_dict = {\n            k: getattr(src_param, k)\n            for k in (set(vars(src_param).keys()) -\n                      set(vars(tgt_param).keys()))\n        }\n        # TODO(Isotr0py): handle bitsandbytes 8bit\n        use_bitsandbytes_4bit = getattr(src_param, \"use_bitsandbytes_4bit\",\n                                        False)\n        if (missing_attrs_dict and use_bitsandbytes_4bit):\n            q_proj_attrs, kv_proj_attrs = left_shift_bitsandbytes_4bit_shard(\n                missing_attrs_dict)\n            if mode == \"q_proj_decoder\":\n                set_weight_attrs(tgt_param, q_proj_attrs)\n            elif mode == \"kv_proj_encoder\":\n                set_weight_attrs(tgt_param, kv_proj_attrs)\n        else:\n            set_weight_attrs(tgt_param, missing_attrs_dict)"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/linear.py",
+                    "first_character_index": 55657,
+                    "last_character_index": 56419,
+                    "chunk": "if bias:\n            self.bias = Parameter(\n                torch.empty(self.output_size, dtype=params_dtype))\n            set_weight_attrs(self.bias, {\n                \"output_dim\": 0,\n                \"weight_loader\": self.weight_loader,\n            })\n        else:\n            self.register_parameter(\"bias\", None)\n\n    def weight_loader(self, param: Parameter, loaded_weight: torch.Tensor):\n        input_dim = getattr(param, \"input_dim\", None)\n        use_bitsandbytes_4bit = getattr(param, \"use_bitsandbytes_4bit\", False)\n        is_sharded_weight = getattr(param, \"is_sharded_weight\", False)\n        # bitsandbytes loads the weights of the specific portion\n        # no need to narrow\n        is_sharded_weight = is_sharded_weight or use_bitsandbytes_4bit"
                 },
                 {
                     "file_path": "data/raw/vllm-0.10.1/docs/design/fused_moe_modular_kernel.md",
@@ -2975,15 +2975,15 @@
                     "chunk": "def create_weights(self, layer: torch.nn.Module):\n        \"\"\"\n        Create \"weight\" (aka q_scale, k_scale and v_scale)\n        for an attention layer.\n        \"\"\"\n        # Initialize the Q and KV cache scales to -1.0, an invalid value.\n        # If the q and k/v_scales appear in the checkpoint, it will be\n        # overwritten when loading weights.\n        layer.q_scale = torch.nn.Parameter(torch.tensor(-1.0),\n                                           requires_grad=False)\n        layer.k_scale = torch.nn.Parameter(torch.tensor(-1.0),\n                                           requires_grad=False)\n        layer.v_scale = torch.nn.Parameter(torch.tensor(-1.0),\n                                           requires_grad=False)\n        # Initialize P = softmax(QK^T) scales\n        layer.prob_scale = torch.nn.Parameter(torch.tensor(-1.0),\n                                              requires_grad=False)"
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/quantization/quark/quark_moe.py",
-                    "first_character_index": 7965,
-                    "last_character_index": 8578,
-                    "chunk": "layer.w13_input_scale = torch.nn.Parameter(w13_input_scale,\n                                                           requires_grad=False)\n            layer.w2_weight = torch.nn.Parameter(w2_weight,\n                                                 requires_grad=False)\n            layer.w2_weight_scale = torch.nn.Parameter(w2_weight_scale,\n                                                       requires_grad=False)\n            if w2_input_scale is not None:\n                layer.w2_input_scale = torch.nn.Parameter(w2_input_scale,\n                                                          requires_grad=False)"
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/quantization/compressed_tensors/compressed_tensors_moe.py",
                     "first_character_index": 26684,
                     "last_character_index": 27297,
+                    "chunk": "layer.w13_input_scale = torch.nn.Parameter(w13_input_scale,\n                                                           requires_grad=False)\n            layer.w2_weight = torch.nn.Parameter(w2_weight,\n                                                 requires_grad=False)\n            layer.w2_weight_scale = torch.nn.Parameter(w2_weight_scale,\n                                                       requires_grad=False)\n            if w2_input_scale is not None:\n                layer.w2_input_scale = torch.nn.Parameter(w2_input_scale,\n                                                          requires_grad=False)"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/quantization/quark/quark_moe.py",
+                    "first_character_index": 7965,
+                    "last_character_index": 8578,
                     "chunk": "layer.w13_input_scale = torch.nn.Parameter(w13_input_scale,\n                                                           requires_grad=False)\n            layer.w2_weight = torch.nn.Parameter(w2_weight,\n                                                 requires_grad=False)\n            layer.w2_weight_scale = torch.nn.Parameter(w2_weight_scale,\n                                                       requires_grad=False)\n            if w2_input_scale is not None:\n                layer.w2_input_scale = torch.nn.Parameter(w2_input_scale,\n                                                          requires_grad=False)"
                 }
             ]

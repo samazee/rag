@@ -2255,15 +2255,15 @@
                     "chunk": "### 2. Preparing Calibration Data\n\nWhen quantizing weights to INT4, you need sample data to estimate the weight updates and calibrated scales.\nIt's best to use calibration data that closely matches your deployment data.\nFor a general-purpose instruction-tuned model, you can use a dataset like `ultrachat`:\n\n??? code\n\n    ```python\n    from datasets import load_dataset\n\n    NUM_CALIBRATION_SAMPLES = 512\n    MAX_SEQUENCE_LENGTH = 2048\n\n    # Load and preprocess the dataset\n    ds = load_dataset(\"HuggingFaceH4/ultrachat_200k\", split=\"train_sft\")\n    ds = ds.shuffle(seed=42).select(range(NUM_CALIBRATION_SAMPLES))\n\n    def preprocess(example):\n        return {\"text\": tokenizer.apply_chat_template(example[\"messages\"], tokenize=False)}\n    ds = ds.map(preprocess)\n\n    def tokenize(sample):\n        return tokenizer(sample[\"text\"], padding=False, max_length=MAX_SEQUENCE_LENGTH, truncation=True, add_special_tokens=False)\n    ds = ds.map(tokenize, remove_columns=ds.column_names)\n    ```"
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int8.md",
-                    "first_character_index": 877,
-                    "last_character_index": 1449,
-                    "chunk": "## Quantization Process\n\nThe quantization process involves four main steps:\n\n1. Loading the model\n2. Preparing calibration data\n3. Applying quantization\n4. Evaluating accuracy in vLLM\n\n### 1. Loading the Model\n\nLoad your model and tokenizer using the standard `transformers` AutoModel classes:\n\n```python\nfrom transformers import AutoTokenizer, AutoModelForCausalLM\n\nMODEL_ID = \"meta-llama/Meta-Llama-3-8B-Instruct\"\nmodel = AutoModelForCausalLM.from_pretrained(\n    MODEL_ID, device_map=\"auto\", torch_dtype=\"auto\",\n)\ntokenizer = AutoTokenizer.from_pretrained(MODEL_ID)\n```"
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int4.md",
                     "first_character_index": 894,
                     "last_character_index": 1466,
+                    "chunk": "## Quantization Process\n\nThe quantization process involves four main steps:\n\n1. Loading the model\n2. Preparing calibration data\n3. Applying quantization\n4. Evaluating accuracy in vLLM\n\n### 1. Loading the Model\n\nLoad your model and tokenizer using the standard `transformers` AutoModel classes:\n\n```python\nfrom transformers import AutoTokenizer, AutoModelForCausalLM\n\nMODEL_ID = \"meta-llama/Meta-Llama-3-8B-Instruct\"\nmodel = AutoModelForCausalLM.from_pretrained(\n    MODEL_ID, device_map=\"auto\", torch_dtype=\"auto\",\n)\ntokenizer = AutoTokenizer.from_pretrained(MODEL_ID)\n```"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/docs/features/quantization/int8.md",
+                    "first_character_index": 877,
+                    "last_character_index": 1449,
                     "chunk": "## Quantization Process\n\nThe quantization process involves four main steps:\n\n1. Loading the model\n2. Preparing calibration data\n3. Applying quantization\n4. Evaluating accuracy in vLLM\n\n### 1. Loading the Model\n\nLoad your model and tokenizer using the standard `transformers` AutoModel classes:\n\n```python\nfrom transformers import AutoTokenizer, AutoModelForCausalLM\n\nMODEL_ID = \"meta-llama/Meta-Llama-3-8B-Instruct\"\nmodel = AutoModelForCausalLM.from_pretrained(\n    MODEL_ID, device_map=\"auto\", torch_dtype=\"auto\",\n)\ntokenizer = AutoTokenizer.from_pretrained(MODEL_ID)\n```"
                 }
             ]
@@ -3041,15 +3041,15 @@
                     "chunk": "# Model Resolution\n\nvLLM loads HuggingFace-compatible models by inspecting the `architectures` field in `config.json` of the model repository\nand finding the corresponding implementation that is registered to vLLM.\nNevertheless, our model resolution may fail for the following reasons:\n\n- The `config.json` of the model repository lacks the `architectures` field.\n- Unofficial repositories refer to a model using alternative names which are not recorded in vLLM.\n- The same architecture name is used for multiple models, creating ambiguity as to which model should be loaded.\n\nTo fix this, explicitly specify the model architecture by passing `config.json` overrides to the `hf_overrides` option.\nFor example:\n\n```python\nfrom vllm import LLM\n\nllm = LLM(\n    model=\"cerebras/Cerebras-GPT-1.3B\",\n    hf_overrides={\"architectures\": [\"GPT2LMHeadModel\"]},  # GPT-2\n)\n```\n\nOur [list of supported models](../models/supported_models.md) shows the model architectures that are recognized by vLLM."
                 },
                 {
-                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/exaone.py",
-                    "first_character_index": 20578,
-                    "last_character_index": 21146,
-                    "chunk": "def load_weights(self, weights: Iterable[tuple[str,\n                                                   torch.Tensor]]) -> set[str]:\n        loader = AutoWeightsLoader(\n            self,\n            # With tie_word_embeddings, we can skip lm_head.weight\n            # The weight might appear unnecessarily in the files if the model is\n            # processed with quantization, LoRA, fine-tuning, etc.\n            skip_prefixes=([\"lm_head.\"]\n                           if self.config.tie_word_embeddings else None),\n        )\n        return loader.load_weights(weights)"
-                },
-                {
                     "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/exaone4.py",
                     "first_character_index": 20091,
                     "last_character_index": 20659,
+                    "chunk": "def load_weights(self, weights: Iterable[tuple[str,\n                                                   torch.Tensor]]) -> set[str]:\n        loader = AutoWeightsLoader(\n            self,\n            # With tie_word_embeddings, we can skip lm_head.weight\n            # The weight might appear unnecessarily in the files if the model is\n            # processed with quantization, LoRA, fine-tuning, etc.\n            skip_prefixes=([\"lm_head.\"]\n                           if self.config.tie_word_embeddings else None),\n        )\n        return loader.load_weights(weights)"
+                },
+                {
+                    "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/models/exaone.py",
+                    "first_character_index": 20578,
+                    "last_character_index": 21146,
                     "chunk": "def load_weights(self, weights: Iterable[tuple[str,\n                                                   torch.Tensor]]) -> set[str]:\n        loader = AutoWeightsLoader(\n            self,\n            # With tie_word_embeddings, we can skip lm_head.weight\n            # The weight might appear unnecessarily in the files if the model is\n            # processed with quantization, LoRA, fine-tuning, etc.\n            skip_prefixes=([\"lm_head.\"]\n                           if self.config.tie_word_embeddings else None),\n        )\n        return loader.load_weights(weights)"
                 },
                 {
