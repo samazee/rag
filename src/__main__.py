@@ -1,5 +1,6 @@
 import sys
 import traceback
+import os
 
 if __name__ == "__main__":
     try:
@@ -10,6 +11,9 @@ if __name__ == "__main__":
         print("Exiting...")
         sys.exit(1)
     except Exception as e:
-        traceback.print_exc()
-        print(f"{__file__}#{e.__traceback__.tb_lineno}:({e.__class__.__name__}){e}")
+        if 'RAG_DEBUG' in os.environ:
+            traceback.print_exc()
+            print(f"{__file__}#{e.__traceback__.tb_lineno}:({e.__class__.__name__}){e}")
+        else:
+            print(f"Error: {e}")
         sys.exit(1)

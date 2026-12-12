@@ -59,7 +59,7 @@ class RAG:
                 "max_chunk_size": max_chunk_size,
                 "chunks": _index,
             })
-            with open("data/processed/index.json", "x") as handle:
+            with open("data/processed/index.json", "w") as handle:
                 json.dump(self._index.to_dict(), handle, indent=4)
 
     def retrieve(self, query: str, k: int) -> tuple[list[list[MinimalSource]], list[list[float]]]:

@@ -1,213 +1,188 @@
 *This project has been created as part of the 42 curriculum by azgor.*
 
-# RAG against the machine
+# RAG Against the Machine
 
 ## Description
 
-This project is a retrieval-augmented generation (RAG) system for the vLLM 0.10.1 codebase. A language model only knows what was in its training data, so the program does not ask Qwen to answer from memory. It indexes the corpus, retrieves the passages that best match a question, and only then asks Qwen/Qwen3-0.6B to write an answer from those passages.
+**RAG Against the Machine** is a Retrieval-Augmented Generation (`RAG`) system built in Python that indexes local source code and Markdown documentation, retrieves relevant passages using lexical ranking (`BM25`), and generates grounded answers using a causal language model (`Qwen/Qwen3-0.6B` by default).
 
-The pipeline has four stages:
+The goal of the project is to answer questions strictly from a project's local knowledge base (`data/raw`) while reducing unsupported hallucinations by instructing the model to rely only on retrieved context and state when the answer is not present.
 
-1. **Indexing.** Read the files under `data/raw/`, split them into chunks, and store a BM25 index in `data/processed/`.
-2. **Retrieval.** Given one question or a JSON dataset, return the top-k source locations. Each location is a file path plus a character span.
-3. **Augmenting.** Read those spans back from disk and place them in the model's prompt, inside its token budget.
-4. **Generating.** Produce a short answer that follows the retrieved text.
-
-Retrieval quality is measured with recall@k. A reference source counts as found when a retrieved span is in the same file and the two character ranges overlap with an intersection-over-union of at least 0.05.
+---
 
 ## Instructions
 
-Requirements: Python 3.11 or later, and [uv](https://docs.astral.sh/uv/). Run every command from the repository root so that corpus paths stay relative (`data/raw/vllm-0.10.1/...`).
+The project uses `uv` for dependency management and script execution via the provided `Makefile`:
 
+### Installation
+
+1. Clone the repository and navigate to its root directory:
 ```bash
-uv sync
+git clone <repository-url>
+cd <repository-directory>
+
 ```
 
-Or the same step through the Makefile:
 
+2. Install dependencies and sync the environment using `uv`:
 ```bash
 make install
+
 ```
 
-The corpus must already be at `data/raw/`. The first answer command downloads `Qwen/Qwen3-0.6B` if it is not cached. Indexing and search do not load the model.
 
-| Make target | What it runs |
-| --- | --- |
-| `make install` | `uv sync` |
-| `make run ARGS="..."` | `uv run python -m src ...` |
-| `make debug ARGS="..."` | The same command under `pdb` |
-| `make lint` | `flake8 .` and `mypy .` with the project flags |
-| `make lint-strict` | `flake8 .` and `mypy . --strict` |
-| `make test` | Unit tests (not part of the graded submission) |
-| `make clean` | `__pycache__`, `.mypy_cache`, `.pytest_cache` |
+*(Runs `uv sync`.)*
 
-Every command is `uv run python -m src <command>`. Input and output paths are arguments. The defaults for the corpus and the index are `data/raw` and `data/processed`.
+### Execution & Development
 
-Empty questions, `k=0`, unknown questions, missing files, and malformed JSON are handled with a message. They do not print a traceback.
+Place source documents under `data/raw/`. You can run the application and common workflows through the `Makefile`:
 
-## System architecture
-
-`src/` is one Python package, started by `python -m src`.
-
-- `models.py` holds the pydantic models shared by every stage (`MinimalSource`, `RagDataset`, `StudentSearchResults`, `StudentSearchResultsAndAnswer`, and the question and answer types).
-- `chunking.py` turns a file into spans. Python and prose use different splitters.
-- `index.py` builds and loads the BM25 index and returns ranked `MinimalSource` values.
-- `answer.py` reads those spans and calls Qwen/Qwen3-0.6B. The model is imported only when an answer is requested.
-- `evaluate.py` computes recall@k for local checks. It does not call the moulinette.
-- `cli.py` is the Fire interface. `tqdm` bars cover indexing, dataset search, and dataset answering.
-
-```text
-data/raw  -->  chunkers  -->  data/processed/index.pkl
-                                     |
-                     question -------+--> top-k spans (JSON)
-                                     |
-                              span text + question
-                                     |
-                                     v
-                              Qwen/Qwen3-0.6B
-                                     |
-                                     v
-                              answer JSON
-```
-
-Search results and answers are JSON files validated by the pydantic models before they are written.
-
-## Chunking strategy
-
-A Python file and a Markdown page are not split the same way.
-
-**Python.** The file is parsed with the `ast` module. Each function, class preamble, and module-level statement becomes a block, labelled with its qualified name (`Class.method`). A file that does not parse falls back to one block.
-
-**Markdown and other text.** Markdown is split on ATX headings (`#`, `##`, ...). The header stored for search is the heading path (`LoRA > Load`). Files with no headings (plain text, RST, YAML, and similar) are split on blank lines into paragraphs.
-
-Blocks longer than the working window are cut into overlapping character windows. The CLI flag `--max_chunk_size` is a hard cap (default 2000, and never above 2000, because the moulinette rejects a longer source). When the cap allows it, the window is 600 characters with an overlap of 200. That size is deliberate: a 600-character hit still covers a short reference span (about 40 characters) with IoU above 0.05, and a window that sits inside a long reference (up to about 2000 characters) also clears the bar. Smaller caps are honoured exactly.
-
-The span is an exclusive range, the same convention as a Python slice `text[start:end]`. The path stored on each span is relative to the repository root.
-
-## Retrieval method
-
-Ranking is BM25 (Robertson), with `k1 = 1.5` and `b = 0.75`. It is a lexical method: documents that share rare query terms rank higher, and term frequency saturates so a long file does not win only by repeating a word.
-
-Tokenization keeps three views of each word:
-
-- the whole token, lowercased (`trust_remote_code`, `W4A16Sparse24`)
-- snake_case pieces (`trust`, `remote`, `code`)
-- camel-case and digit pieces
-
-The indexed text of a chunk is the file path, the structural header (function or heading), and the body. A question can therefore match a path (`triton_flash_attention.py`), a symbol, or the words inside the passage. Identifiers in the question are weighted more heavily. If the file stem itself appears in the question, or several of its distinctive parts do, that file receives an extra bonus. After BM25, the leading candidates are re-scored when the question's identifiers occur verbatim in the span.
-
-Near-duplicate windows of the same passage are removed so the k results are not five copies of one hit. Spans wider than the configured cap, or wider than 2000 characters, are never returned.
-
-## Performance analysis
-
-Measured on the public datasets (100 documentation questions, 99 code questions) with `--max_chunk_size 2000` and `--k 10`. Recall uses the reference files in `data/datasets/AnsweredQuestions/`.
-
-| Stage | Result | Limit |
-| --- | --- | --- |
-| Index 2157 files (59168 chunks) | 46 s | 5 min |
-| Load the index | 1 s | — |
-| Search 100 documentation questions | 14.3 s | — |
-| Search 99 code questions | 20.8 s | 90 s for 200 questions |
-
-At that pace, 200 questions take well under 90 seconds.
-
-| Dataset | Recall@1 | Recall@3 | Recall@5 | Recall@10 |
-| --- | --- | --- | --- | --- |
-| Documentation | 0.670 | 0.870 | 0.880 | 0.880 |
-| Code | 0.596 | 0.808 | 0.879 | 0.919 |
-
-The required bars are 0.80 recall@5 on documentation and 0.50 recall@5 on code. Both public sets clear them. Documentation questions mostly share words with the passage, so BM25 is strong. Code questions often quote an identifier; keeping the identifier whole, and boosting the file name, is what holds recall up. A few code labels point at a very short or shifted span (one public label is 12 characters and does not contain the identifier the question names). Those misses do not drop code recall under the bar.
-
-Answer quality was checked on the LoRA question. The retrieved spans start at the same offset as the reference (`docs/features/lora.md`, character 4695), and the model answers `/v1/load_lora_adapter`.
-
-## Design decisions
-
-- **BM25 rather than TF-IDF.** Both are allowed. BM25's saturation and length normalisation behave better when many chunks share common words such as "model" or "default", while a rare identifier still dominates.
-- **Window of 600, not 2000.** The flag remains a maximum. A 2000-character chunk that merely contains a 40-character reference falls under IoU 0.05 and would be rejected as a hit. Six hundred characters still passes for the short and the long references in the public sets.
-- **Headers are searchable but not part of the span.** The path and the function or heading help ranking. The bytes reported to the grader are only the body span.
-- **The language model stays out of indexing and search.** Loading Qwen takes longer than the entire retrieval budget. `answer` and `answer_dataset` load it on first use. The default model is `Qwen/Qwen3-0.6B`; `--model_name` can select another one.
-- **Greedy decoding, thinking disabled.** Answers should be short and tied to the sources. The prompt tells the model to say it does not know when the sources are silent. Context is dropped from the tail until it fits 3072 tokens.
-- **Paths are arguments.** `index`, `search`, `search_dataset`, `answer`, `answer_dataset`, and `evaluate` take their files from the command line. Dataset outputs keep the input file name and go to `--save_directory`, so two datasets can share a name without overwriting each other when the directory is scoped per dataset.
-
-## Challenges faced
-
-The hard part is not generating text. It is returning a span the grader will accept.
-
-Reference spans in the public sets run from a few dozen characters to just under 2000, always in an exact relative path. A chunk that is the right file but the wrong region scores zero. A chunk that contains a tiny region but is much larger than that region also scores zero, because the union swamps the overlap. The window size and the overlap are the compromise that makes both cases pass when the words are actually in the chunk.
-
-Questions and code do not share a vocabulary. "default timeout for RPC" has to find `VLLM_RPC_TIMEOUT`, and "compressed tensors" has to find `compressed_tensors.py`. Splitting identifiers and scoring the path closes most of that gap. Paraphrased documentation questions still fail when a more literal code file outranks the guide; that showed up on a handful of architecture questions whose best lexical hit is the implementation rather than the docs page.
-
-Putting the model in the search process was the other trap. A correct answer that takes two minutes to start cannot meet a 90-second retrieval limit. The index is a pickle of postings, and search never imports `torch`.
-
-## Example usage
-
-Index the corpus:
-
+* **Run the CLI (`src` module):**
 ```bash
-uv run python -m src index --max_chunk_size 2000
+make run ARGS="index --max_chunk_size 1000"
+
 ```
 
-```text
-Ingestion complete! Indices saved under data/processed/
-```
 
-One question:
-
+*(Runs `uv run python -m src $(ARGS)`.)*
+* **Debug with `pdb`:**
 ```bash
-uv run python -m src search \
-  "What HTTP endpoint is used to dynamically load a LoRA adapter in vLLM?" \
-  --k 3
+make debug ARGS="..."
+
 ```
 
-```text
-data/raw/vllm-0.10.1/docs/features/lora.md:4695-5295
-data/raw/vllm-0.10.1/docs/features/lora.md:5495-6095
-data/raw/vllm-0.10.1/docs/features/lora.md:5895-6100
-```
 
-Search a dataset. Keep a separate output directory per dataset:
-
+*(Runs `uv run python -m pdb -m src $(ARGS)`.)*
+* **Lint & type-check:**
 ```bash
-uv run python -m src search_dataset \
-  --dataset_path data/datasets/UnansweredQuestions/dataset_docs_public.json \
-  --k 10 \
-  --save_directory data/output/search_results/UnansweredQuestions
+make lint          # flake8 + mypy with strict function typing checks
+make lint-strict   # flake8 + mypy --strict
+
 ```
 
-```text
-Saved student_search_results to data/output/search_results/UnansweredQuestions/dataset_docs_public.json
-```
 
-Score that file locally:
-
+* **Run end-to-end test & evaluation pipeline:**
 ```bash
-uv run python -m src evaluate \
-  --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
-  --dataset_path data/datasets/AnsweredQuestions/dataset_docs_public.json
+make test
+
 ```
 
-Answer one question, then a whole results file:
 
+*(Clears `data/processed`, indexes with `--max_chunk_size 1000`, runs `search` and `answer` queries, evaluates datasets with `search_dataset` / `evaluate`, and runs `./moulinette-ubuntu evaluate-student-search-results`.)*
+* **Clean caches:**
 ```bash
-uv run python -m src answer \
-  "What HTTP endpoint is used to dynamically load a LoRA adapter in vLLM?" \
-  --k 2
+make clean
 
-uv run python -m src answer_dataset \
-  --student_search_results_path data/output/search_results/UnansweredQuestions/dataset_docs_public.json \
-  --save_directory data/output/search_results_and_answer/UnansweredQuestions
 ```
 
-The single-question answer for the command above is: the endpoint is `/v1/load_lora_adapter`.
 
-The same commands are available as `make run ARGS='search "..." --k 3'`.
+*(Removes `__pycache__` outside `./src` along with `.mypy_cache` and `.flake8_cache`.)*
+
+---
+
+## System Architecture
+
+The pipeline centers on the `RAG` class and coordinates document discovery, chunking, lexical indexing/retrieval, and grounded text generation:
+
+1. **Directory Flattening & Validation (`RAG.flatten_dir`)**: Recursively traverses `data/raw` (`rglob("*")`), filters out non-files, and verifies readability as UTF-8 text via `TextLoader(file, encoding="utf-8").load()` before keeping paths.
+2. **Document Splitting (`RAG.file_splitter`)**: Selects a language-aware `RecursiveCharacterTextSplitter` based on file extension (`.py` or `.md`) with `add_start_index=True`.
+3. **Structured Chunk Modeling (`MinimalSource` & `Index`)**: Converts split LangChain `Document` objects via `MinimalSource.from_document(doc)` and stores chunk metadata (`file_path`, `first_character_index`, `last_character_index`, `chunk`) alongside `max_chunk_size` inside an `Index` object.
+4. **Indexing & Persistence (`RAG.index` & `RAG.__init__`)**: Extracts chunk strings into a `corpus`, tokenizes with `bm25s.tokenize`, indexes with `bm25s.BM25(k1=2.0, b=0.75)`, saves the retriever state to `data/processed`, and writes `data/processed/index.json`. On subsequent runs, `__init__` reloads `index.json` and `BM25.load(...)`.
+5. **Retrieval (`RAG.retrieve`)**: Tokenizes the incoming query with `bm25s.tokenize(query)` and queries `self.retriever.retrieve(query_tokens, k=k)`, returning `(docs, scores)`.
+6. **Generation (`RAG.answer`)**: Lazily initializes the tokenizer and causal LM (`init_model`), formats retrieved chunks with file path and character span coordinates into a strict context prompt, applies the chat template with `enable_thinking=False`, and generates a deterministic response (`do_sample=False`, `max_new_tokens=512`).
+
+---
+
+## Chunking Strategy
+
+Segmentation is handled in `RAG.file_splitter(path, max_chunk_size)` using LangChain's `RecursiveCharacterTextSplitter` with `add_start_index=True` so character offsets are tracked on split documents:
+
+* **Python files (`.py`)**: Uses `RecursiveCharacterTextSplitter.from_language(language=Language.PYTHON, chunk_size=max_chunk_size, chunk_overlap=100, add_start_index=True)`. A `100`-character overlap preserves surrounding function/class context across chunk boundaries.
+* **Markdown files (`.md`)**: Uses `RecursiveCharacterTextSplitter.from_language(language=Language.MARKDOWN, chunk_size=max_chunk_size, chunk_overlap=50, add_start_index=True)`. A `50`-character overlap maintains continuity across headings and sections while keeping chunks compact.
+* **Other file types**: Any extension other than `.py` or `.md` returns `None` and is skipped during indexing.
+
+Chunk size is controlled dynamically via `max_chunk_size` and recorded in `Index.max_chunk_size` so re-indexing triggers when the requested chunk size changes.
+
+---
+
+## Retrieval Method
+
+Retrieval uses **BM25** (`Okapi BM25` variant) implemented via the `bm25s` library:
+
+* **Parameters**: Configured with `k1 = 2.0` (term frequency saturation) and `b = 0.75` (document length normalization).
+* **Tokenization & Indexing**: During `index()`, chunk texts are tokenized with `bm25s.tokenize(corpus)` and indexed via `BM25.index(corpus_tokens)`. During `retrieve()`, the query is tokenized with `bm25s.tokenize(query)`.
+* **Ranking & Top-`k` Selection**: `self.retriever.retrieve(query_tokens, k=k)` scores candidate chunks against the tokenized query and returns the top `k` matching items (`docs`) and their corresponding relevance scores (`scores`).
+
+---
+
+## Performance Analysis
+
+No benchmark results or `Recall@k` scores are hardcoded in the source code. To evaluate retrieval and end-to-end latency on your dataset:
+
+* **Recall@k**: Measure the fraction of evaluation queries where at least one ground-truth source chunk appears within the top `k` results returned by `rag.retrieve(query, k)` across different `k` values (such as `k=1`, `k=3`, `k=5`) and `max_chunk_size` settings.
+* **System Performance**: Track wall-clock time across three stages:
+1. *Indexing time*: File loading, splitting, `bm25s` tokenization/indexing, and disk serialization.
+2. *Retrieval time*: Query tokenization and `BM25.retrieve` lookup (typically fast in-memory lexical scoring).
+3. *Generation time*: Model loading (`init_model` on first `answer()` call) and token generation (`max_new_tokens=512`, `do_sample=False`) on CPU or GPU (`device_map="auto"`).
+
+
+
+---
+
+## Design Decisions
+
+* **Lexical Retrieval (`bm25s`) Over Dense Embeddings**: Exact identifier, symbol, and keyword matches are frequent in source code (`.py`) and technical docs (`.md`). `BM25` with `k1=2.0` and `b=0.75` provides fast, deterministic lexical ranking without requiring an embedding model or vector database.
+* **Lazy Model Initialization**: `init_model()` is deferred until `answer()` is called (when `self.model` or `self.tokenizer` is `None`), avoiding unnecessary model weights download/allocation when only indexing or retrieval is tested.
+* **Deterministic & Non-Thinking Generation**: `answer()` sets `do_sample=False` and `enable_thinking=False` in `apply_chat_template`, paired with a system and user instruction restricting answers to the provided context (`"If the context does not contain the answer, say you do not know."`).
+* **Source Provenance Metadata**: Each retrieved chunk retains `file_path`, `first_character_index`, and `last_character_index` in the prompt context so answers can be traced back to exact locations in `data/raw`.
+
+---
+
+## Challenges Faced
+
+* **Index Persistence & File Creation**: `open("data/processed/index.json", "x")` uses exclusive creation mode, which raises `FileExistsError` if `index.json` already exists, and expects `data/processed` to exist when saving. Ensuring a clean/absent `index.json` or creating `data/processed` (`mkdir(parents=True, exist_ok=True)`) avoids runtime file errors during re-indexing.
+* **Corpus vs. Source Object Alignment**: `bm25s` indexes tokenized text while `RAG` tracks structured `MinimalSource` / `Index` records. Saving `corpus` alongside `BM25.save(...)` and reassigning `self.retriever.corpus = self._index.chunks` on reload keeps retrieved items aligned with metadata.
+* **Filtering Unreadable or Unsupported Files**: `data/raw` may contain binary files, non-UTF-8 files, or non-`.py`/`.md` files. Combining UTF-8 `TextLoader` validation in `flatten_dir` with extension filtering in `file_splitter` prevents crashes on unreadable files.
+
+---
+
+## Example Usage
+
+```python
+from pathlib import Path
+from rag import RAG  # Adjust import path to match your package structure
+
+# Initialize RAG (loads existing index from data/processed if present)
+rag = RAG(model_name="Qwen/Qwen3-0.6B")
+
+# Build or refresh the index from files under data/raw/
+Path("data/processed").mkdir(parents=True, exist_ok=True)
+rag.index(max_chunk_size=800)
+
+# Retrieve top-3 chunks and scores directly
+docs, scores = rag.retrieve("How does file_splitter handle markdown files?", k=3)
+for doc, score in zip(docs[0], scores[0]):
+    print(f"[{score:.4f}] {doc.file_path} ({doc.first_character_index}-{doc.last_character_index})")
+
+# Generate a context-grounded answer
+response = rag.answer("Which splitter is used for Python files and what is the chunk overlap?", k=5)
+print(response)
+
+```
+
+---
 
 ## Resources
 
-- Patrick Lewis et al., *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks* (2020). The paper that defines the retrieve-then-generate setup used here.
-- Stephen Robertson and Hugo Zaragoza, *The Probabilistic Relevance Framework: BM25 and Beyond* (2009). The ranking function implemented in `src/index.py`.
-- Qwen team, [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B). The required local generator.
-- [pydantic](https://docs.pydantic.dev/), [Python Fire](https://github.com/google/python-fire), and [tqdm](https://tqdm.github.io/). Validation, the CLI, and progress bars.
-- Python `ast` and PEP 257. Structural chunking for `.py` files, and the docstring convention used in `src/`.
+### References & Documentation
 
-AI was used as a coding assistant on this repository. It was used to compare the implementation with the subject, to write the chunkers, the BM25 index, the CLI, the tests, and this README, and to measure recall on the public datasets and adjust the window size. The ranking choices (BM25, identifier splitting, the 600-character window) and the pydantic models are the parts a reviewer can expect to be explained from the code, not from a generated answer.
+* Robertson, S., & Zaragoza, H. (2009). *The Probabilistic Relevance Framework: BM25 and Beyond*. Foundations and Trends in Information Retrieval.
+* `bm25s` documentation and repository: fast BM25 implementation in Python (`tokenize`, `BM25.index`, `BM25.retrieve`, `BM25.save`, `BM25.load`).
+* LangChain documentation (`RecursiveCharacterTextSplitter`, `Language`, `TextLoader`).
+* Hugging Face `transformers` and Qwen3 model documentation (`AutoTokenizer`, `AutoModelForCausalLM`, `Qwen/Qwen3-0.6B`).
+
+### AI Usage
+
+* **Codebase / Pipeline Context**: Used to structure and document the existing `RAG` pipeline (`flatten_dir`, `file_splitter`, `index`, `retrieve`, and `answer`).
+* **Documentation Drafting**: Used to draft, organize, and format sections of this `README.md` (architecture overview, chunking/retrieval explanations, design choices, and example snippets), which should be reviewed and updated with actual `Recall@k` and timing measurements from your evaluation runs.
+
