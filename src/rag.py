@@ -1,9 +1,7 @@
 import json
-import re
 from pathlib import Path
 from langchain_core.documents import Document
 from langchain_community.document_loaders import TextLoader
-from langchain_community.retrievers import BM25Retriever
 from bm25s import BM25, tokenize
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -24,9 +22,9 @@ class RAG:
                 contents = f.read()
             self._index = Index.from_dict(json.loads(contents))
             self.retriever = BM25.load(
-                save_dir = str(index_dir),
-                k1 = 2.0,
-                b = 0.75,
+                save_dir=str(index_dir),
+                k1=2.0,
+                b=0.75,
             )
             self.retriever.corpus = self._index.chunks
 
@@ -40,7 +38,9 @@ class RAG:
     def index(self, max_chunk_size: int) -> Index:
         index_dir = Path("data/processed")
         paths = RAG.flatten_dir("data/raw")
-        if not self.retriever or not self._index or self._index.max_chunk_size != max_chunk_size:
+        if (not self.retriever
+                or not self._index
+                or self._index.max_chunk_size != max_chunk_size):
             _index = []
             for file in paths:
                 docs = TextLoader(file, encoding="utf-8").load()
@@ -52,7 +52,7 @@ class RAG:
                             _index.append(source)
             corpus = [source.chunk for source in _index]
             corpus_tokens = tokenize(corpus)
-            self.retriever = BM25(corpus=_index, k1 = 2.0, b = 0.75)
+            self.retriever = BM25(corpus=_index, k1=2.0, b=0.75)
             self.retriever.index(corpus_tokens)
             self.retriever.save(save_dir=str(index_dir), corpus=corpus)
             self._index = Index.from_dict({
@@ -62,7 +62,10 @@ class RAG:
             with open("data/processed/index.json", "w") as handle:
                 json.dump(self._index.to_dict(), handle, indent=4)
 
-    def retrieve(self, query: str, k: int) -> tuple[list[list[MinimalSource]], list[list[float]]]:
+    def retrieve(
+            self,
+            query: str,
+            k: int) -> tuple[list[list[MinimalSource]], list[list[float]]]:
         query_tokens = tokenize(query)
         docs, scores = self.retriever.retrieve(query_tokens, k=k)
         return (docs, scores)
@@ -119,7 +122,6 @@ class RAG:
         if not isinstance(text, str):
             return str(text)
         return text
-
 
     @staticmethod
     def flatten_dir(path: str) -> list[Path]:

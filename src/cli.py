@@ -1,5 +1,4 @@
 import json
-import sys
 from . import models as mods
 from .rag import RAG
 from tqdm import tqdm
@@ -12,7 +11,8 @@ class CLI:
 
     def index(self, max_chunk_size: int = 2000) -> None:
         if max_chunk_size > 2000 or max_chunk_size < 100:
-            raise Exception("max_chunk_size must be a positive integer between 100 and 2000.")
+            raise Exception("max_chunk_size must be a positive"
+                            "integer between 100 and 2000.")
         self.rag.index(max_chunk_size)
 
     def search(self, query: str, k: int = 5) -> None:
@@ -22,7 +22,7 @@ class CLI:
             raise Exception("query must be a non empty string.")
         if not self.rag.retriever:
             self.index()
-        docs, _= self.rag.retrieve(query, k)
+        docs, _ = self.rag.retrieve(query, k)
         for doc in docs[0]:
             print(f"{doc.file_path}:{doc.first_character_index}"
                   f"-{doc.last_character_index}")
@@ -159,4 +159,4 @@ class CLI:
                 has_source += 1
         print(
             f"recall@{search_results.k}:"
-                f"{(has_source / len(rag_dataset.rag_questions) * 100):.2f}%")
+            f"{(has_source / len(rag_dataset.rag_questions) * 100):.2f}%")

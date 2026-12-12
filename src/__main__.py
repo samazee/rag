@@ -13,7 +13,8 @@ if __name__ == "__main__":
     except Exception as e:
         if 'RAG_DEBUG' in os.environ:
             traceback.print_exc()
-            print(f"{__file__}#{e.__traceback__.tb_lineno}:({e.__class__.__name__}){e}")
+            print(f"{__file__}#{e.__traceback__.tb_lineno}"
+                  f":({e.__class__.__name__}){e}")
         else:
             print(f"Error: {e}")
         sys.exit(1)

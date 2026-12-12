@@ -5,14 +5,16 @@ import uuid
 
 T = TypeVar("T", bound="Model")
 
+
 class Model(BaseModel):
     @classmethod
     def from_dict(cls: type[T], data: dict[str, Any]) -> T | None:
         try:
             validated = cls.model_validate(data)
-            assert isinstance(validated, cls), f"failed to validate {data} as {cls.__name__}"
+            assert isinstance(validated, cls), (
+                    f"failed to validate {data} as {cls.__name__}")
             return validated
-        except:
+        except Exception:
             return None
 
     def to_dict(self) -> dict[str, Any]:
@@ -57,9 +59,10 @@ class Index(Model):
         return [
             record.to_document() for record in self.chunks
         ]
-    
+
     def append(self, item: MinimalSource) -> None:
         self.chunks.append(item)
+
 
 class UnansweredQuestion(Model):
     question_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
