@@ -1,10 +1,16 @@
 import json
 from pathlib import Path
-from langchain_core.documents import Document
+from typing import Any
 from langchain_community.document_loaders import TextLoader
 from bm25s import BM25, tokenize
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BatchEncoding,
+    TokenizersBackend,
+    SentencePieceBackend
+    )
 from .models import MinimalSource, Index
 
 
@@ -12,9 +18,11 @@ class RAG:
     def __init__(self, model_name: str = "Qwen/Qwen3-0.6B"):
         self.retriever: BM25 | None = None
         self._index: Index | None = None
-        self.tokenizer = None
+        self.tokenizer: (
+            TokenizersBackend | SentencePieceBackend | None
+            ) = None
         self.model_name = model_name
-        self.model = None
+        self.model: Any = None
         index_dir = Path("data/processed")
         if index_dir.is_dir():
             index_path = index_dir / "index.json"
@@ -26,6 +34,7 @@ class RAG:
                 k1=2.0,
                 b=0.75,
             )
+            assert self._index is not None, "failed to parse Index"
             self.retriever.corpus = self._index.chunks
 
     def init_model(self) -> None:
@@ -35,7 +44,7 @@ class RAG:
             device_map="auto",
         )
 
-    def index(self, max_chunk_size: int) -> Index:
+    def index(self, max_chunk_size: int) -> None:
         index_dir = Path("data/processed")
         paths = RAG.flatten_dir("data/raw")
         if (not self.retriever
@@ -59,6 +68,7 @@ class RAG:
                 "max_chunk_size": max_chunk_size,
                 "chunks": _index,
             })
+            assert self._index is not None, "failed to parse Index"
             with open("data/processed/index.json", "w") as handle:
                 json.dump(self._index.to_dict(), handle, indent=4)
 
@@ -67,6 +77,7 @@ class RAG:
             query: str,
             k: int) -> tuple[list[list[MinimalSource]], list[list[float]]]:
         query_tokens = tokenize(query)
+        assert self.retriever is not None, "failed to initialize retriever"
         docs, scores = self.retriever.retrieve(query_tokens, k=k)
         return (docs, scores)
 
@@ -74,7 +85,7 @@ class RAG:
             self,
             query: str,
             k: int = 5,
-            sources: list[Document] | None = None) -> str:
+            sources: list[list[MinimalSource]] | None = None) -> str:
         if not self.model or not self.tokenizer:
             self.init_model()
         if not sources:
@@ -101,13 +112,19 @@ class RAG:
             },
             {"role": "user", "content": prompt},
         ]
-        inputs = self.tokenizer.apply_chat_template(
+        assert self.tokenizer is not None, "failed to initialize tokenizer"
+        assert self.model is not None, "failed to initialize model"
+        inputs_batch = self.tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
             enable_thinking=False,
-        ).to(self.model.device)
+        )
+        assert isinstance(inputs_batch, BatchEncoding), (
+            "failed to create inputs BatchEncoding"
+        )
+        inputs = inputs_batch.to(self.model.device)
         input_ids = inputs["input_ids"]
         output = self.model.generate(
             **inputs,

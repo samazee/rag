@@ -40,25 +40,10 @@ class MinimalSource(Model):
         }
         return cls.from_dict(data)
 
-    def to_document(self) -> Document:
-        return Document(
-            page_content=self.chunk,
-            metadata={
-                "source": self.file_path,
-                "start_index": self.first_character_index,
-                "end_index": self.last_character_index
-            }
-        )
-
 
 class Index(Model):
     max_chunk_size: int = 0
     chunks: list[MinimalSource] = []
-
-    def get_documents(self) -> list[Document]:
-        return [
-            record.to_document() for record in self.chunks
-        ]
 
     def append(self, item: MinimalSource) -> None:
         self.chunks.append(item)
@@ -88,14 +73,14 @@ class RagDataset(Model):
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "RagDataset | None":
+        questions: list[UnansweredQuestion | AnsweredQuestion] = []
         try:
-            questions = [
-                UnansweredQuestion.from_dict(item)
-                for item in data["rag_questions"]
-            ]
+            for item in data["rag_questions"]:
+                parsed = UnansweredQuestion.from_dict(item)
+                if parsed is None:
+                    return None
+                questions.append(parsed)
         except (KeyError, TypeError):
-            return None
-        if any(question is None for question in questions):
             return None
         try:
             return cls(rag_questions=questions)

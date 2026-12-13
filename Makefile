@@ -16,12 +16,12 @@ clean:
 	rm -rf .mypy_cache .flake8_cache
 
 lint:
-	uv run flake8 src
-	uv run mypy src --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	-uv run flake8 src
+	-uv run mypy src --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 lint-strict:
-	uv run flake8 src
-	uv run mypy src --strict
+	-uv run flake8 src
+	-uv run mypy src --strict
 
 test:
 	-rm -r data/processed

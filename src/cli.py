@@ -11,7 +11,7 @@ class CLI:
 
     def index(self, max_chunk_size: int = 2000) -> None:
         if max_chunk_size > 2000 or max_chunk_size < 100:
-            raise Exception("max_chunk_size must be a positive"
+            raise Exception("max_chunk_size must be a positive "
                             "integer between 100 and 2000.")
         self.rag.index(max_chunk_size)
 
@@ -95,7 +95,7 @@ class CLI:
             if question.question == "":
                 print(f"Empty question: {question.question_id}, skipping")
                 continue
-            sources = self.rag.retrieve(question.question, k)
+            sources, _ = self.rag.retrieve(question.question, k)
             answer = self.rag.answer(question.question, k, sources)
             results_dict = {
                 "question_id": question.question_id,

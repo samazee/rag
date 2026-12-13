@@ -13,6 +13,7 @@ if __name__ == "__main__":
     except Exception as e:
         if 'RAG_DEBUG' in os.environ:
             traceback.print_exc()
+            assert e.__traceback__ is not None, "Meh"
             print(f"{__file__}#{e.__traceback__.tb_lineno}"
                   f":({e.__class__.__name__}){e}")
         else:
